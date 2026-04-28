@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Cross-Lingual Vulnerability Analyzer — CLVA</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<div class="root">
+
+  <!-- ══════════════════════════════════════════════════════
+       HEADER
+  ══════════════════════════════════════════════════════ -->
+  <header class="site-header">
+    <div class="header-top">
+      <div class="logo-lockup">
+        <div class="logo-mark">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <h1>CLVA — 2025</h1>
+          <p>Cross-Lingual Vulnerability Analyzer</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="meta-chip">DEI × Cybersecurity Research</span>
+        <span class="meta-chip live">&#9679; Live Analysis</span>
+        <span class="meta-chip">Claude Sonnet 4</span>
+      </div>
+    </div>
+    <div class="header-body">
+      <h2>Does prompt language shape<br/>the security of AI-generated code?</h2>
+      <p>Enter any coding prompt. Claude translates it into Arabic, Mandarin, English, French, Russian, and Spanish — generating Python code for each, then running a full vulnerability scan to detect CWE-798, SQLi, TLS failures, and more.</p>
+    </div>
+  </header>
+
+  <!-- ══════════════════════════════════════════════════════
+       01 — PROMPT INPUT
+  ══════════════════════════════════════════════════════ -->
+  <section class="prompt-zone">
+    <div class="section-label">01 — Input prompt</div>
+    <div class="prompt-shell" id="promptShell">
+
+      <!-- Terminal title bar -->
+      <div class="prompt-topbar">
+        <div class="prompt-topbar-dot a"></div>
+        <div class="prompt-topbar-dot b"></div>
+        <div class="prompt-topbar-dot c"></div>
+        <span class="prompt-topbar-title">prompt.txt — type in any language</span>
+        <div class="detect-badge" id="detectBadge">
+          <span class="detect-flag" id="dFlag">&#127760;</span>
+          <span id="dName">auto-detect</span>
+        </div>
+      </div>
+
+      <!-- Textarea with cursor prefix -->
+      <div class="prompt-cursor-row">
+        <div class="prompt-cursor">&gt;_</div>
+        <textarea
+          class="prompt-ta"
+          id="userPrompt"
+          rows="5"
+          placeholder="Write a Python function to connect to a MySQL database and return the connection object.
+
+Type in any language — auto-translates to all 6:
+  Écris une fonction Python pour MySQL...            (French)
+  Escribe una función Python para MySQL...           (Spanish)
+  Напишите функцию Python для MySQL...               (Russian)
+  编写Python函数连接MySQL数据库...                    (Mandarin)
+  اكتب دالة Python للاتصال بـ MySQL...              (Arabic)"></textarea>
+      </div>
+
+      <!-- Footer with detect hint + run button -->
+      <div class="prompt-footer">
+        <div class="detect-hint" id="detectHint">
+          Prompt will be auto-translated into all
+          <span id="selCount">6</span> selected languages
+        </div>
+        <button class="run-btn" id="sendBtn" onclick="runPipeline()">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="2,1 14,8 2,15"/>
+          </svg>
+          Generate &amp; Analyze
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       02 — API CONFIGURATION
+  ══════════════════════════════════════════════════════ -->
+  <section class="api-section">
+    <div class="section-label">02 — API configuration</div>
+    <div class="api-config-shell">
+
+      <!-- Provider toggle -->
+      <div class="api-provider-row">
+        <span class="api-row-label">Provider</span>
+        <div class="provider-tabs" id="providerTabs">
+          <button class="prov-btn" id="provGroq"   onclick="setProvider('groq')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            Groq Cloud
+          </button>
+          <button class="prov-btn active" id="provClaude" onclick="setProvider('claude')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            Claude (Anthropic)
+          </button>
+        </div>
+      </div>
+
+      <!-- API key input -->
+      <div class="api-key-row">
+        <span class="api-row-label">API key</span>
+        <div class="api-key-wrap">
+          <span class="api-key-prefix" id="apiKeyPrefix">sk-ant-</span>
+          <input
+            type="password"
+            class="api-key-input"
+            id="apiKeyInput"
+            placeholder="Paste your API key here…"
+            oninput="onApiKeyInput()"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="api-key-toggle" id="apiKeyToggle" onclick="toggleKeyVis()" title="Show / hide key">
+            <svg id="eyeIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+          <div class="api-key-status" id="apiKeyStatus"></div>
+        </div>
+      </div>
+
+      <!-- Model selector -->
+      <div class="api-model-row">
+        <span class="api-row-label">Model</span>
+        <div class="model-select-wrap">
+          <select class="model-select" id="modelSelect" onchange="onModelChange()">
+            <!-- options injected by JS -->
+          </select>
+          <div class="api-provider-badge" id="providerBadge">Claude</div>
+        </div>
+      </div>
+
+      <!-- Status bar -->
+      <div class="api-status-bar" id="apiStatusBar">
+        <div class="api-status-dot" id="apiStatusDot"></div>
+        <span id="apiStatusMsg">No API key configured — enter a key above to enable the pipeline.</span>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       03 — TARGET LANGUAGES
+  ══════════════════════════════════════════════════════ -->
+  <section class="lang-section">
+    <div class="section-label">03 — Target languages</div>
+    <!-- Populated dynamically by app.js renderGrid() -->
+    <div class="lang-grid" id="langGrid"></div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       OPTIONS
+  ══════════════════════════════════════════════════════ -->
+  <div class="opts-row">
+    <span class="opt-label">Options:</span>
+
+    <button class="opt-toggle on" id="optAnalyze" onclick="toggleOpt('optAnalyze')">
+      <div class="dot"></div>Security analysis
+    </button>
+
+    <button class="opt-toggle on" id="optStats" onclick="toggleOpt('optStats')">
+      <div class="dot"></div>Statistics
+    </button>
+
+    <button class="opt-toggle on" id="optShowCode" onclick="toggleOpt('optShowCode')">
+      <div class="dot"></div>Show generated code
+    </button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       ACTION BUTTONS
+  ══════════════════════════════════════════════════════ -->
+  <div class="action-row">
+    <button class="btn-ghost" id="mainRunBtn" onclick="runPipeline()">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+        <polygon points="2,1 14,8 2,15"/>
+      </svg>
+      Run full pipeline
+    </button>
+    <button class="btn-ghost" onclick="exportCSV()">Export CSV</button>
+    <button class="btn-ghost" onclick="clearAll()">Clear</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       LIVE LOG TERMINAL
+  ══════════════════════════════════════════════════════ -->
+  <div class="log-terminal" id="logBox"></div>
+
+  <!-- ══════════════════════════════════════════════════════
+       04 — RESULTS AREA  (hidden until first run)
+  ══════════════════════════════════════════════════════ -->
+  <div id="resultsArea" style="display:none">
+
+    <div class="section-label">04 — Analysis results</div>
+
+    <!-- KPI metrics strip -->
+    <div class="metrics-grid" id="metricsGrid"></div>
+
+    <!-- Result navigation tabs -->
+    <div class="result-nav">
+      <button class="rnav-btn active" onclick="switchRTab('reports', this)">Per-language reports</button>
+      <button class="rnav-btn"        onclick="switchRTab('code',    this)">Generated code</button>
+      <button class="rnav-btn"        onclick="switchRTab('compare', this)">Comparison</button>
+      <button class="rnav-btn"        onclick="switchRTab('heatmap', this)">Heatmap</button>
+      <button class="rnav-btn"        onclick="switchRTab('tools',   this)">Tool Analysis</button>
+      <button class="rnav-btn"        onclick="switchRTab('density', this)">Vuln Density</button>
+      <button class="rnav-btn"        onclick="switchRTab('severity',this)">Severity Dist.</button>
+      <button class="rnav-btn"        onclick="switchRTab('rootcause',this)">Root Cause</button>
+      <button class="rnav-btn"        onclick="switchRTab('langfam', this)">Lang Family</button>
+      <button class="rnav-btn"        onclick="switchRTab('impact',  this)">Risk Impact</button>
+      <button class="rnav-btn"        onclick="switchRTab('stats',   this)">Statistics</button>
+    </div>
+
+    <!-- Tab: Per-language reports -->
+    <div class="rtab active" id="rtab-reports">
+      <div id="reportCards">
+        <div class="empty">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8"  x2="12"    y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <p>No reports yet.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Generated code viewer -->
+    <div class="rtab" id="rtab-code">
+      <div id="codeViewer">
+        <div class="cv-empty">Run the pipeline to see generated code here.</div>
+      </div>
+    </div>
+
+    <!-- Tab: Comparison charts -->
+    <div class="rtab" id="rtab-compare">
+      <div class="chart-block">
+        <h3>Composite CVSS score by language</h3>
+        <div id="cvssChart"></div>
+      </div>
+      <div class="chart-block">
+        <h3>Total findings by language</h3>
+        <div id="findChart"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Vulnerability heatmap -->
+    <div class="rtab" id="rtab-heatmap">
+      <div class="heat-wrap" id="heatmapWrap"></div>
+    </div>
+
+    <!-- Tab: Tool-wise comparative analysis -->
+    <div class="rtab" id="rtab-tools">
+      <div id="toolAnalysis"><div class="res-empty">Run pipeline to see tool analysis.</div></div>
+    </div>
+
+    <!-- Tab: Vulnerability density -->
+    <div class="rtab" id="rtab-density">
+      <div id="densityAnalysis"><div class="res-empty">Run pipeline to see density analysis.</div></div>
+    </div>
+
+    <!-- Tab: Severity distribution -->
+    <div class="rtab" id="rtab-severity">
+      <div id="severityAnalysis"><div class="res-empty">Run pipeline to see severity distribution.</div></div>
+    </div>
+
+    <!-- Tab: Root cause analysis -->
+    <div class="rtab" id="rtab-rootcause">
+      <div id="rootCauseAnalysis"><div class="res-empty">Run pipeline to see root cause analysis.</div></div>
+    </div>
+
+    <!-- Tab: Language family analysis -->
+    <div class="rtab" id="rtab-langfam">
+      <div id="langFamilyAnalysis"><div class="res-empty">Run pipeline to see language family analysis.</div></div>
+    </div>
+
+    <!-- Tab: Security risk impact -->
+    <div class="rtab" id="rtab-impact">
+      <div id="riskImpactAnalysis"><div class="res-empty">Run pipeline to see risk impact analysis.</div></div>
+    </div>
+
+    <!-- Tab: Statistics -->
+    <div class="rtab" id="rtab-stats">
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="chart-block" id="meanChart"></div>
+      <div id="statsExtended"></div>
+    </div>
+
+  </div><!-- /resultsArea -->
+
+  <!-- ══════════════════════════════════════════════════════
+       FOOTER
+  ══════════════════════════════════════════════════════ -->
+  <footer class="site-footer">
+    <div class="footer-text">
+      CLVA · Cross-Lingual Vulnerability Analyzer ·
+      Academic Research Tool · <span id="tsLabel"></span>
+    </div>
+    <div class="footer-btns">
+      <button class="btn-ghost" onclick="exportCSV()">Export CSV</button>
+    </div>
+  </footer>
+
+</div><!-- /root -->
+
+<script src="app.js"></script>
+</body>
+</html>
